@@ -148,4 +148,93 @@ async function getItems(req, res) {
   }
 }
 
-module.exports = { createItem, getItems };
+// transforme l'id de l'url en nombre, ou renvoie null s'il est mal forme
+function parseId(text) {
+  if (!/^[1-9][0-9]*$/.test(text)) return null;
+  const id = Number(text);
+  // un Int mysql ne depasse pas 2147483647
+  if (id > 2147483647) return null;
+  return id;
+}
+
+// PATCH /api/items/:id
+async function updateItem(req, res) {
+  try {
+    // 1) l'identifiant
+    const id = parseId(req.params.id);
+    if (id === null) {
+      return res.status(400).json({ message: 'Identifiant invalide' });
+    }
+
+    // 2) les champs recus
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ message: 'Le corps de la requete doit etre un objet JSON' });
+    }
+    const editable = ['title', 'description', 'category', 'location', 'eventDate'];
+    const forbidden = Object.keys(body).filter((key) => !editable.includes(key));
+    if (forbidden.length > 0) {
+      return res.status(400).json({ message: 'Champs non modifiables : ' + forbidden.join(', ') });
+    }
+    if (Object.keys(body).length === 0) {
+      return res.status(400).json({ message: 'Aucun champ a modifier' });
+    }
+
+    // 3) l'annonce existe ?
+    const item = await prisma.item.findUnique({ where: { id: id } });
+    if (!item) {
+      return res.status(404).json({ message: 'Annonce introuvable' });
+    }
+
+    // 4) seule une annonce active peut etre modifiee (RM04)
+    if (item.status !== 'actif') {
+      return res.status(409).json({ message: 'Annonce deja restituee, elle ne peut plus etre modifiee' });
+    }
+
+    // 5) on valide seulement les champs envoyes
+    const data = {};
+    if (body.title !== undefined) {
+      if (!isText(body.title, 3, 100)) {
+        return res.status(400).json({ message: 'Le titre doit faire entre 3 et 100 caracteres' });
+      }
+      data.title = body.title.trim();
+    }
+    if (body.description !== undefined) {
+      if (!isText(body.description, 10, 500)) {
+        return res.status(400).json({ message: 'La description doit faire entre 10 et 500 caracteres' });
+      }
+      data.description = body.description.trim();
+    }
+    if (body.category !== undefined) {
+      if (!CATEGORIES.includes(body.category)) {
+        return res.status(400).json({ message: 'Categorie invalide' });
+      }
+      data.category = body.category;
+    }
+    if (body.location !== undefined) {
+      if (!isText(body.location, 3, 100)) {
+        return res.status(400).json({ message: 'Le lieu doit faire entre 3 et 100 caracteres' });
+      }
+      data.location = body.location.trim();
+    }
+    if (body.eventDate !== undefined) {
+      if (!isValidDate(body.eventDate)) {
+        return res.status(400).json({ message: 'La date doit etre au format AAAA-MM-JJ, exister et ne pas etre dans le futur' });
+      }
+      data.eventDate = new Date(body.eventDate + 'T00:00:00Z');
+    }
+
+    // 6) on enregistre seulement ce qui a ete envoye
+    const updated = await prisma.item.update({
+      where: { id: id },
+      data: data,
+    });
+
+    res.status(200).json(updated);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+}
+
+module.exports = { createItem, getItems, updateItem };

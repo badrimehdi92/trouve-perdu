@@ -5,5 +5,6 @@ const router = express.Router();
 
 router.get('/', itemController.getItems);
 router.post('/', itemController.createItem);
+router.patch('/:id', itemController.updateItem);
 
 module.exports = router;
