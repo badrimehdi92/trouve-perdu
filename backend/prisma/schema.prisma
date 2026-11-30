@@ -1,0 +1,40 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Type {
+  perdu
+  trouve
+}
+
+enum Category {
+  electronique
+  document
+  vetement
+  cle
+  autre
+}
+
+enum Status {
+  actif
+  restitue
+}
+
+// une annonce
+model Item {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(100)
+  description String    @db.VarChar(500)
+  type        Type
+  category    Category
+  location    String    @db.VarChar(100)
+  eventDate   DateTime  @db.Date
+  status      Status    @default(actif)
+  createdAt   DateTime  @default(now())
+  returnedAt  DateTime?
+}

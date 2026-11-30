@@ -14,6 +14,16 @@ cd backend
 npm install
 ```
 
+## Base de données (MySQL + Prisma)
+
+1. Copier `backend/.env.example` en `backend/.env` et mettre son utilisateur et son mot de passe MySQL dans `DATABASE_URL`.
+2. Créer la base et la table :
+
+```
+cd backend
+npx prisma db push
+```
+
 ## Lancer le projet
 
 ```
