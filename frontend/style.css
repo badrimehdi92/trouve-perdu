@@ -1,3 +1,86 @@
 body {
   font-family: Arial, sans-serif;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #f4f4f4;
+}
+
+h1 {
+  text-align: center;
+}
+
+form, #filters {
+  background: white;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+label {
+  display: block;
+  margin-bottom: 10px;
+}
+
+input, select, textarea {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  margin-top: 4px;
+  box-sizing: border-box;
+}
+
+#filters input, #filters select {
+  margin-bottom: 8px;
+}
+
+button {
+  padding: 8px 12px;
+  margin-right: 5px;
+  margin-top: 5px;
+  border: none;
+  border-radius: 5px;
+  background: #2b6cb0;
+  color: white;
+  cursor: pointer;
+}
+
+button.danger {
+  background: #c53030;
+}
+
+#cancel-btn {
+  background: gray;
+}
+
+.card {
+  background: white;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  border-left: 5px solid #2b6cb0;
+}
+
+.card.restitue {
+  border-left-color: gray;
+  opacity: 0.8;
+}
+
+.card h3 {
+  margin-top: 0;
+}
+
+.infos {
+  color: #555;
+  font-size: 14px;
+}
+
+#message.error {
+  color: #c53030;
+  font-weight: bold;
+}
+
+#message.success {
+  color: green;
+  font-weight: bold;
 }
