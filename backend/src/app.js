@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const prisma = require('./prisma');
+const itemRoutes = require('./routes/itemRoutes');
 
 const app = express();
 
@@ -13,6 +14,18 @@ app.use(express.json());
 // route pour verifier que le serveur marche
 app.get('/api/health', (req, res) => {
   res.status(200).json({ message: 'API operationnelle' });
+});
+
+// routes des annonces
+app.use('/api/items', itemRoutes);
+
+// si le json envoye est mal ecrit
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'JSON invalide' });
+  }
+  console.log(err);
+  res.status(500).json({ message: 'Erreur du serveur' });
 });
 
 const PORT = process.env.PORT || 3000;

@@ -1,0 +1,90 @@
+const prisma = require('../prisma');
+
+const TYPES = ['perdu', 'trouve'];
+const CATEGORIES = ['electronique', 'document', 'vetement', 'cle', 'autre'];
+
+// verifie qu'un texte est une chaine et que sa longueur (sans les espaces au debut et a la fin) est bonne
+function isText(value, min, max) {
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  return text.length >= min && text.length <= max;
+}
+
+// date du jour du serveur au format AAAA-MM-JJ
+function today() {
+  const d = new Date();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return d.getFullYear() + '-' + month + '-' + day;
+}
+
+// verifie que la date existe vraiment et qu'elle n'est pas dans le futur
+function isValidDate(value) {
+  if (typeof value !== 'string') return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  if (isNaN(date.getTime())) return false;
+  // 2026-02-31 devient 2026-03-03, donc ce n'est pas la meme chaine
+  if (date.toISOString().slice(0, 10) !== value) return false;
+  // les dates AAAA-MM-JJ se comparent bien comme du texte
+  return value <= today();
+}
+
+// POST /api/items
+async function createItem(req, res) {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ message: 'Le corps de la requete doit etre un objet JSON' });
+    }
+
+    // seuls ces champs peuvent venir du client (RM03 : pas de status, createdAt, returnedAt, id)
+    const allowed = ['title', 'description', 'type', 'category', 'location', 'eventDate'];
+    const unknown = Object.keys(body).filter((key) => !allowed.includes(key));
+    if (unknown.length > 0) {
+      return res.status(400).json({ message: 'Champs interdits : ' + unknown.join(', ') });
+    }
+
+    const { title, description, type, category, location, eventDate } = body;
+
+    if (!isText(title, 3, 100)) {
+      return res.status(400).json({ message: 'Le titre doit faire entre 3 et 100 caracteres' });
+    }
+    if (!isText(description, 10, 500)) {
+      return res.status(400).json({ message: 'La description doit faire entre 10 et 500 caracteres' });
+    }
+    if (!TYPES.includes(type)) {
+      return res.status(400).json({ message: 'Le type doit etre perdu ou trouve' });
+    }
+    if (!CATEGORIES.includes(category)) {
+      return res.status(400).json({ message: 'Categorie invalide' });
+    }
+    if (!isText(location, 3, 100)) {
+      return res.status(400).json({ message: 'Le lieu doit faire entre 3 et 100 caracteres' });
+    }
+    if (!isValidDate(eventDate)) {
+      return res.status(400).json({ message: 'La date doit etre au format AAAA-MM-JJ, exister et ne pas etre dans le futur' });
+    }
+
+    // le serveur decide seul du status, de createdAt et de returnedAt
+    const item = await prisma.item.create({
+      data: {
+        title: title.trim(),
+        description: description.trim(),
+        type: type,
+        category: category,
+        location: location.trim(),
+        eventDate: new Date(eventDate + 'T00:00:00Z'),
+        status: 'actif',
+        returnedAt: null,
+      },
+    });
+
+    res.status(201).json(item);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+}
+
+module.exports = { createItem };
