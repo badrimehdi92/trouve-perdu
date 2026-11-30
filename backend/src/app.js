@@ -34,7 +34,12 @@ const PORT = process.env.PORT || 3000;
 prisma.$connect()
   .then(() => {
     console.log('Connecte a la base MySQL');
-    app.listen(PORT, () => {
+    app.listen(PORT, (err) => {
+      // par exemple si un autre serveur utilise deja ce port
+      if (err) {
+        console.log('Impossible de lancer le serveur : ' + err.message);
+        process.exit(1);
+      }
       console.log('Serveur lance sur le port ' + PORT);
     });
   })
