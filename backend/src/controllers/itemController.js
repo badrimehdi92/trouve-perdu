@@ -276,4 +276,32 @@ async function returnItem(req, res) {
   }
 }
 
-module.exports = { createItem, getItems, updateItem, returnItem };
+// DELETE /api/items/:id
+async function deleteItem(req, res) {
+  try {
+    const id = parseId(req.params.id);
+    if (id === null) {
+      return res.status(400).json({ message: 'Identifiant invalide' });
+    }
+
+    const item = await prisma.item.findUnique({ where: { id: id } });
+    if (!item) {
+      return res.status(404).json({ message: 'Annonce introuvable' });
+    }
+
+    // seule une annonce restituee peut etre supprimee (RM07)
+    if (item.status === 'actif') {
+      return res.status(409).json({ message: "Restituez l'objet avant de supprimer l'annonce" });
+    }
+
+    await prisma.item.delete({ where: { id: id } });
+
+    // 204 : suppression reussie, on ne renvoie rien
+    res.status(204).send();
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+}
+
+module.exports = { createItem, getItems, updateItem, returnItem, deleteItem };
