@@ -2,6 +2,7 @@ const prisma = require('../prisma');
 
 const TYPES = ['perdu', 'trouve'];
 const CATEGORIES = ['electronique', 'document', 'vetement', 'cle', 'autre'];
+const STATUSES = ['actif', 'restitue'];
 
 // verifie qu'un texte est une chaine et que sa longueur (sans les espaces au debut et a la fin) est bonne
 function isText(value, min, max) {
@@ -87,4 +88,64 @@ async function createItem(req, res) {
   }
 }
 
-module.exports = { createItem };
+// en mysql, % et _ sont des jokers : on les echappe pour chercher le vrai caractere
+function escapeSearch(text) {
+  return text.replace(/[\\%_]/g, '\\$&');
+}
+
+// GET /api/items
+async function getItems(req, res) {
+  try {
+    // seuls ces filtres sont acceptes dans l'url
+    const allowed = ['type', 'category', 'status', 'search'];
+    const unknown = Object.keys(req.query).filter((key) => !allowed.includes(key));
+    if (unknown.length > 0) {
+      return res.status(400).json({ message: 'Filtres inconnus : ' + unknown.join(', ') });
+    }
+
+    const { type, category, status, search } = req.query;
+    const where = {};
+
+    // on ajoute chaque filtre un par un (ils s'additionnent : ET logique)
+    if (type !== undefined) {
+      if (!TYPES.includes(type)) {
+        return res.status(400).json({ message: 'Filtre type invalide' });
+      }
+      where.type = type;
+    }
+    if (category !== undefined) {
+      if (!CATEGORIES.includes(category)) {
+        return res.status(400).json({ message: 'Filtre category invalide' });
+      }
+      where.category = category;
+    }
+    if (status !== undefined) {
+      if (!STATUSES.includes(status)) {
+        return res.status(400).json({ message: 'Filtre status invalide' });
+      }
+      where.status = status;
+    }
+    if (search !== undefined) {
+      if (typeof search !== 'string') {
+        return res.status(400).json({ message: 'Recherche invalide' });
+      }
+      // recherche dans le titre (la base mysql ignore deja la casse)
+      if (search.trim() !== '') {
+        where.title = { contains: escapeSearch(search.trim()) };
+      }
+    }
+
+    // du plus recent au plus ancien
+    const items = await prisma.item.findMany({
+      where: where,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    res.status(200).json(items);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+}
+
+module.exports = { createItem, getItems };
