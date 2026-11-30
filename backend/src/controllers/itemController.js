@@ -237,4 +237,43 @@ async function updateItem(req, res) {
   }
 }
 
-module.exports = { createItem, getItems, updateItem };
+// PATCH /api/items/:id/return
+async function returnItem(req, res) {
+  try {
+    const id = parseId(req.params.id);
+    if (id === null) {
+      return res.status(400).json({ message: 'Identifiant invalide' });
+    }
+
+    // le client n'envoie rien : c'est le serveur qui met la date
+    if (req.body && Object.keys(req.body).length > 0) {
+      return res.status(400).json({ message: 'Aucun champ ne doit etre envoye pour une restitution' });
+    }
+
+    const item = await prisma.item.findUnique({ where: { id: id } });
+    if (!item) {
+      return res.status(404).json({ message: 'Annonce introuvable' });
+    }
+
+    // une restitution est irreversible (RM06)
+    if (item.status === 'restitue') {
+      return res.status(409).json({ message: 'Objet deja restitue' });
+    }
+
+    // on change le statut et la date ensemble (RM05)
+    const updated = await prisma.item.update({
+      where: { id: id },
+      data: {
+        status: 'restitue',
+        returnedAt: new Date(),
+      },
+    });
+
+    res.status(200).json(updated);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+}
+
+module.exports = { createItem, getItems, updateItem, returnItem };
